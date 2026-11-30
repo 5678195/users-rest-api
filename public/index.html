@@ -10,31 +10,93 @@
     <div class="container">
         <h2>Users Management</h2>
 
-        <div class="form-group">
-            <input type="text" id="nameInput" placeholder="Naam likhein...">
-            <input type="text" id="cityInput" placeholder="Shehar likhein...">
-            <button class="add-btn" onclick="addUser()">+ Add</button>
+        <!-- Login Section (Jab login na ho) -->
+        <div id="loginBox" class="form-group">
+            <input type="text" id="username" placeholder="Username (admin)">
+            <input type="password" id="password" placeholder="Password (admin123)">
+            <button class="add-btn" onclick="login()">Login</button>
         </div>
 
+        <!-- Admin Controls (Login hone ke baad dikhega) -->
+        <div id="adminControls" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <span style="color: #2f855a; font-weight: 600; font-size: 14px;">● Logged in as Admin</span>
+                <button class="del-btn" onclick="logout()">Logout</button>
+            </div>
+
+            <div class="form-group">
+                <input type="text" id="nameInput" placeholder="Naam likhein...">
+                <input type="text" id="cityInput" placeholder="Shehar likhein...">
+                <button class="add-btn" onclick="addUser()">+ Add</button>
+            </div>
+        </div>
+
+        <!-- Search Bar (Sab ke liye) -->
+        <div class="form-group" style="margin-bottom: 15px;">
+            <input type="text" id="searchInput" placeholder="🔍 Naam ya shehar search karein..." onkeyup="loadUsers()">
+        </div>
+
+        <!-- Users List -->
         <ul id="userList"></ul>
     </div>
 
     <script>
         const API_URL = '/users';
 
+        // Check karein ke browser mein token save hai ya nahi
+        function checkAuth() {
+            const token = localStorage.getItem('token');
+            document.getElementById('loginBox').style.display = token ? 'none' : 'flex';
+            document.getElementById('adminControls').style.display = token ? 'block' : 'none';
+            loadUsers();
+        }
+
+        // Login Function
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const res = await fetch('/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+
+            localStorage.setItem('token', data.token); // Token save karein
+            checkAuth();
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            checkAuth();
+        }
+
+        // GET + Search
         async function loadUsers() {
-            const response = await fetch(API_URL);
+            const search = document.getElementById('searchInput').value;
+            const response = await fetch(`${API_URL}?search=${encodeURIComponent(search)}`);
             const users = await response.json();
             const list = document.getElementById('userList');
+            const isLoggedIn = !!localStorage.getItem('token');
             list.innerHTML = '';
 
             if (users.length === 0) {
-                list.innerHTML = '<p class="empty-msg">Abhi koi user maujood nahi hai.</p>';
+                list.innerHTML = '<p class="empty-msg">Koi user nahi mila.</p>';
                 return;
             }
 
             users.forEach(user => {
                 const firstLetter = user.name.charAt(0);
+                // Edit aur Delete buttons sirf login hone par dikhayein
+                const buttons = isLoggedIn ? `
+                    <div class="action-btns">
+                        <button class="edit-btn" onclick="editUser(${user.id}, '${user.name}', '${user.city}')">Edit</button>
+                        <button class="del-btn" onclick="deleteUser(${user.id})">Delete</button>
+                    </div>` : '';
+
                 list.innerHTML += `
                     <li>
                         <div class="user-info">
@@ -44,29 +106,29 @@
                                 <span class="user-city">${user.city}</span>
                             </div>
                         </div>
-                        <div class="action-btns">
-                            <button class="edit-btn" onclick="editUser(${user.id}, '${user.name}', '${user.city}')">Edit</button>
-                            <button class="del-btn" onclick="deleteUser(${user.id})">Delete</button>
-                        </div>
+                        ${buttons}
                     </li>
                 `;
             });
         }
 
+        // POST (Token ke saath)
         async function addUser() {
             const nameInput = document.getElementById('nameInput');
             const cityInput = document.getElementById('cityInput');
 
             const response = await fetch(API_URL, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
                 body: JSON.stringify({ name: nameInput.value, city: cityInput.value })
             });
 
             if (!response.ok) {
                 const err = await response.json();
-                alert(err.error);
-                return;
+                return alert(err.error);
             }
 
             nameInput.value = '';
@@ -74,31 +136,34 @@
             loadUsers();
         }
 
+        // PUT (Token ke saath)
         async function editUser(id, oldName, oldCity) {
             const newName = prompt("Naya naam likhein:", oldName);
             if (!newName) return;
-
             const newCity = prompt("Naya shehar likhein:", oldCity);
             if (!newCity) return;
 
             await fetch(`${API_URL}/${id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                },
                 body: JSON.stringify({ name: newName, city: newCity })
             });
             loadUsers();
         }
 
+        // DELETE (Token ke saath)
         async function deleteUser(id) {
-            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            await fetch(`${API_URL}/${id}`, { 
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            });
             loadUsers();
         }
 
-        document.getElementById('cityInput').addEventListener('keypress', function (e) {
-            if (e.key === 'Enter') addUser();
-        });
-
-        loadUsers();
+        checkAuth();
     </script>
 </body>
 </html>
