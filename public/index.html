@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users Management App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Users Management</h2>
+
+        <div class="form-group">
+            <input type="text" id="nameInput" placeholder="Naam likhein...">
+            <input type="text" id="cityInput" placeholder="Shehar likhein...">
+            <button class="add-btn" onclick="addUser()">+ Add</button>
+        </div>
+
+        <ul id="userList"></ul>
+    </div>
+
+    <script>
+        const API_URL = '/users';
+
+        async function loadUsers() {
+            const response = await fetch(API_URL);
+            const users = await response.json();
+            const list = document.getElementById('userList');
+            list.innerHTML = '';
+
+            if (users.length === 0) {
+                list.innerHTML = '<p class="empty-msg">Abhi koi user maujood nahi hai.</p>';
+                return;
+            }
+
+            users.forEach(user => {
+                const firstLetter = user.name.charAt(0);
+                list.innerHTML += `
+                    <li>
+                        <div class="user-info">
+                            <div class="avatar">${firstLetter}</div>
+                            <div class="user-details">
+                                <span class="user-name">${user.name}</span>
+                                <span class="user-city">${user.city}</span>
+                            </div>
+                        </div>
+                        <div class="action-btns">
+                            <button class="edit-btn" onclick="editUser(${user.id}, '${user.name}', '${user.city}')">Edit</button>
+                            <button class="del-btn" onclick="deleteUser(${user.id})">Delete</button>
+                        </div>
+                    </li>
+                `;
+            });
+        }
+
+        async function addUser() {
+            const nameInput = document.getElementById('nameInput');
+            const cityInput = document.getElementById('cityInput');
+
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: nameInput.value, city: cityInput.value })
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                alert(err.error);
+                return;
+            }
+
+            nameInput.value = '';
+            cityInput.value = '';
+            loadUsers();
+        }
+
+        async function editUser(id, oldName, oldCity) {
+            const newName = prompt("Naya naam likhein:", oldName);
+            if (!newName) return;
+
+            const newCity = prompt("Naya shehar likhein:", oldCity);
+            if (!newCity) return;
+
+            await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newName, city: newCity })
+            });
+            loadUsers();
+        }
+
+        async function deleteUser(id) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            loadUsers();
+        }
+
+        document.getElementById('cityInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') addUser();
+        });
+
+        loadUsers();
+    </script>
+</body>
+</html>
